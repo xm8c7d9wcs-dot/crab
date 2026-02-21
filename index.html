@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Crab Study Widget</title>
+<style>
+body {
+    margin: 0;
+    background: #050a1f; 
+    font-family: Arial, sans-serif;
+    color: #8fd3ff;
+    overflow: hidden;
+    text-align: center;
+}
+.container {
+    padding-top: 20px;
+}
+.crab {
+    font-size: 70px;
+    animation: float 3s ease-in-out infinite;
+    display: inline-block;
+    position: relative;
+}
+@keyframes float {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+@keyframes wiggle {
+    0%,100% { transform: rotate(0deg); }
+    25% { transform: rotate(15deg); }
+    75% { transform: rotate(-15deg); }
+}
+@keyframes dance {
+    0% { transform: translateY(0) rotate(0deg); }
+    25% { transform: translateY(-10px) rotate(20deg); }
+    50% { transform: translateY(0) rotate(-20deg); }
+    75% { transform: translateY(-10px) rotate(15deg); }
+    100% { transform: translateY(0) rotate(0deg); }
+}
+.time { font-size: 32px; margin: 10px 0; }
+.coins { font-size: 18px; margin-bottom: 15px; }
+button {
+    background: #0b1f4b;
+    border: 1px solid #8fd3ff;
+    color: #8fd3ff;
+    padding: 8px 15px;
+    margin: 5px;
+    cursor: pointer;
+    border-radius: 8px;
+}
+button:hover { background: #123078; }
+.fish { position: absolute; font-size: 30px; top: 60%; animation: swim 10s linear forwards; }
+@keyframes swim { from { left: -50px; } to { left: 110%; } }
+/* Shop Modal */
+#shopModal { display: none; position: fixed; z-index: 10; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); color: #8fd3ff; padding: 50px 20px; box-sizing: border-box; }
+.shopItem { border: 1px solid #8fd3ff; margin: 10px; padding: 10px; border-radius: 8px; cursor: pointer; }
+.shopItem:hover { background: #123078; }
+#closeShop { position: absolute; top: 10px; right: 20px; font-size: 20px; cursor: pointer; }
+/* Combo Sparkles */
+.sparkle { position: absolute; font-size: 20px; animation: sparkle 1.5s ease-out forwards; }
+@keyframes sparkle { 0% { opacity:1; transform:translateY(0) scale(1);} 100% { opacity:0; transform:translateY(-30px) scale(1.5);} }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="crab" id="crab">🦀</div>
+    <div class="time" id="display">00:00:00</div>
+    <div class="coins">Coins: <span id="coins">0</span> 🪙</div>
+    <button onclick="start()">Start</button>
+    <button onclick="pause()">Pause</button>
+    <button onclick="reset()">Reset</button>
+    <button onclick="openShop()">Shop</button>
+</div>
+
+<div id="shopModal">
+    <div id="closeShop" onclick="closeShop()">✖</div>
+    <h2>Crab Shop</h2>
+    <h3>Crab Skins</h3>
+    <div id="skinItems"></div>
+    <h3>Hats</h3>
+    <div id="hatItems"></div>
+</div>
+
+<script>
+/* Stopwatch & Coins */
+let seconds = parseInt(localStorage.getItem("crabSeconds")||0);
+let coins = parseInt(localStorage.getItem("crabCoins")||0);
+let ownedSkins = JSON.parse(localStorage.getItem("crabOwnedSkins")||"[0]");
+let ownedHats = JSON.parse(localStorage.getItem("crabOwnedHats")||"[]");
+let equippedSkin = parseInt(localStorage.getItem("crabEquippedSkin")||0);
+let equippedHat = localStorage.getItem("crabEquippedHat") || null;
+let interval = null;
+const display = document.getElementById("display");
+const coinDisplay = document.getElementById("coins");
+const crab = document.getElementById("crab");
+coinDisplay.textContent = coins;
+
+/* Combo Effects */
+const combos = [
+    {skin:1, hat:4, effect:"dance", bonus:1}, // Red Crab + Crown
+    {skin:2, hat:3, effect:"dance", bonus:1}, // Blue Crab + Party Hat
+];
+
+function checkCombo() {
+    for(let c of combos) {
+        if(equippedSkin==c.skin && equippedHat==c.hat) return c;
+    }
+    return null;
+}
+
+/* Stopwatch */
+function updateDisplay() {
+    let hrs=Math.floor(seconds/3600), mins=Math.floor((seconds%3600)/60), secs=seconds%60;
+    display.textContent=String(hrs).padStart(2,'0')+":"+String(mins).padStart(2,'0')+":"+String(secs).padStart(2,'0');
+}
+function start() {
+    if(!interval){
+        interval=setInterval(()=>{
+            seconds++;
+            localStorage.setItem("crabSeconds", seconds);
+            if(seconds%600==0){
+                coins++;
+                localStorage.setItem("crabCoins", coins);
+                coinDisplay.textContent=coins;
+            }
+            // combo bonus coins every 5 mins (300s)
+            let combo = checkCombo();
+            if(combo && seconds%300==0){
+                coins+=combo.bonus;
+                localStorage.setItem("crabCoins", coins);
+                coinDisplay.textContent=coins;
+                spawnSparkle();
+            }
+            updateDisplay();
+        },1000);
+    }
+}
+function pause(){clearInterval(interval); interval=null;}
+function reset(){pause(); seconds=0; updateDisplay(); localStorage.setItem("crabSeconds",0);}
+updateDisplay();
+
+/* Fish System */
+const fishTypes=["🐟","🐠","🐡","🦑","🦐"];
+function spawnFish(){
+    let f=document.createElement("div");
+    f.className="fish";
+    f.textContent=fishTypes[Math.floor(Math.random()*fishTypes.length)];
+    f.style.top=(40+Math.random()*40)+"%";
+    f.style.fontSize=(20+Math.random()*25)+"px";
+    document.body.appendChild(f);
+    setTimeout(()=>f.remove(),10000);
+}
+setInterval(spawnFish,30000);
+
+/* Shop System */
+const skins=[
+    {name:"Classic 🦀", emoji:"🦀", cost:0},
+    {name:"Red Crab 🦀", emoji:"🦀🔴", cost:5},
+    {name:"Blue Crab 🦀", emoji:"🦀🔵", cost:5},
+    {name:"Green Crab 🦀", emoji:"🦀🟢", cost:5}
+];
+const hats=[
+    {name:"None", emoji:"", cost:0},
+    {name:"Top Hat 🎩", emoji:"🎩", cost:5},
+    {name:"Sunglasses 🕶️", emoji:"🕶️", cost:10},
+    {name:"Party Hat 🎉", emoji:"🎉", cost:8},
+    {name:"Crown 👑", emoji:"👑", cost:20}
+];
+
+function openShop(){
+    document.getElementById("skinItems").innerHTML="";
+    skins.forEach((s,i)=>{
+        const div=document.createElement("div");
+        div.className="shopItem";
+        div.innerHTML=`${s.emoji} ${s.name} - ${s.cost} 🪙`+(ownedSkins.includes(i)?" ✅ Owned":"");
+        div.onclick=()=>buySkin(i);
+        document.getElementById("skinItems").appendChild(div);
+    });
+    document.getElementById("hatItems").innerHTML="";
+    hats.forEach((h,i)=>{
+        const div=document.createElement("div");
+        div.className="shopItem";
+        div.innerHTML=`${h.emoji} ${h.name} - ${h.cost} 🪙`+(ownedHats.includes(i)?" ✅ Owned":"");
+        div.onclick=()=>buyHat(i);
+        document.getElementById("hatItems").appendChild(div);
+    });
+    document.getElementById("shopModal").style.display="block";
+}
+function closeShop(){document.getElementById("shopModal").style.display="none";}
+
+function buySkin(i){
+    if(ownedSkins.includes(i)){equipSkin(i); return;}
+    if(coins>=skins[i].cost){
+        coins-=skins[i].cost;
+        localStorage.setItem("crabCoins",coins);
+        coinDisplay.textContent=coins;
+        ownedSkins.push(i);
+        localStorage.setItem("crabOwnedSkins",JSON.stringify(ownedSkins));
+        equipSkin(i);
+        openShop();
+        spawnSparkle();
+    } else alert("Not enough coins!");
+}
+function buyHat(i){
+    if(ownedHats.includes(i)){equipHat(i); return;}
+    if(coins>=hats[i].cost){
+        coins-=hats[i].cost;
+        localStorage.setItem("crabCoins",coins);
+        coinDisplay.textContent=coins;
+        ownedHats.push(i);
+        localStorage.setItem("crabOwnedHats",JSON.stringify(ownedHats));
+        equipHat(i);
+        openShop();
+        spawnSparkle();
+    } else alert("Not enough coins!");
+}
+function equipSkin(i){equippedSkin=i; localStorage.setItem("crabEquippedSkin",i); updateCrab();}
+function equipHat(i){equippedHat=i; localStorage.setItem("crabEquippedHat",i); updateCrab();}
+
+function updateCrab(){
+    let skin=skins[equippedSkin]?.emoji||"🦀";
+    let hat=hats[equippedHat]?.emoji||"";
+    crab.textContent=skin+hat;
+    // apply combo animation
+    crab.style.animation="";
+    let combo = checkCombo();
+    if(combo){
+        crab.style.animation=combo.effect+" 2s infinite";
+    } else {
+        crab.style.animation="float 3s ease-in-out infinite";
+    }
+}
+
+/* Sparkle effect */
+function spawnSparkle(){
+    let s=document.createElement("div");
+    s.className="sparkle";
+    s.textContent="✨";
+    s.style.left=(crab.offsetLeft+20+Math.random()*30)+"px";
+    s.style.top=(crab.offsetTop-10+Math.random()*20)+"px";
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(),1500);
+}
+
+updateCrab();
+</script>
+</body>
+</html>
